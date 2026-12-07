@@ -4,7 +4,7 @@
 
 ## 快速开始
 
-- 直接用浏览器打开 `ctf-converter.html` 即可，无需安装、无需联网、无需后端。
+- 直接用浏览器打开 `index.html` 即可，无需安装、无需联网、无需后端。
 - 支持 Chrome / Edge / Firefox 等现代浏览器（需要 BigInt、TextEncoder、Clipboard API）。
 - 也可以把它放进任意静态站点目录里托管。
 
@@ -68,6 +68,6 @@
 
 ```text
 .
-├── ctf-converter.html   # 完整应用（HTML + CSS + JavaScript，单文件零依赖）
+├── index.html   # 完整应用（HTML + CSS + JavaScript，单文件零依赖）
 └── README.md            # 本说明
 ```
