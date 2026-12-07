@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CTF 编码 / 进制自动探索器</title>
+<style>
+  :root{
+    --bg:#f5f6fa; --card:#ffffff; --ink:#1f2430; --muted:#6b7280;
+    --line:#e5e7eb; --accent:#4f46e5; --accent-soft:#eef2ff;
+    --hot:#dc2626; --hot-soft:#fef2f2; --ok:#059669; --chip:#f3f4f6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:14px;line-height:1.5}
+  .wrap{max-width:1200px;margin:0 auto;padding:24px 18px 60px}
+  header{background:linear-gradient(135deg,#312e81,#4f46e5 55%,#7c3aed);color:#fff;
+    border-radius:16px;padding:22px 26px;box-shadow:0 8px 24px rgba(79,70,229,.18)}
+  header h1{margin:0;font-size:22px;letter-spacing:.3px}
+  header p{margin:7px 0 0;opacity:.85;font-size:13px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:18px 20px;margin-top:16px;box-shadow:0 1px 3px rgba(0,0,0,.03)}
+  textarea{width:100%;min-height:96px;resize:vertical;border:1px solid var(--line);
+    border-radius:10px;padding:12px 14px;font:13px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;
+    color:var(--ink);background:#fbfbfd;outline:none}
+  textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .opts{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin-top:14px}
+  label.f{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+  select,input[type=number]{border:1px solid var(--line);border-radius:8px;padding:6px 9px;
+    background:#fff;color:var(--ink);font-size:13px;outline:none}
+  input[type=text]{border:1px solid var(--line);border-radius:8px;padding:6px 10px;
+    background:#fff;color:var(--ink);font-size:13px;outline:none}
+  input[type=text]:focus,select:focus,input[type=number]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  input[type=range]{accent-color:var(--accent);width:130px}
+  .chk{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;color:var(--muted)}
+  .chk input{accent-color:var(--accent);width:15px;height:15px}
+  .btns{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+  button{cursor:pointer;border-radius:9px;border:1px solid var(--line);background:#fff;
+    color:var(--ink);padding:8px 14px;font-size:13px;transition:.15s}
+  button:hover{border-color:var(--accent);color:var(--accent)}
+  .primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;
+    padding:9px 22px}
+  .primary:hover{background:#4338ca;color:#fff}
+  .stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .stat{background:var(--chip);border-radius:9px;padding:7px 13px;font-size:12px;color:var(--muted)}
+  .stat b{color:var(--ink);font-size:14px;margin-left:5px}
+  .stat.hit{background:var(--hot-soft);color:var(--hot)}
+  .stat.hit b{color:var(--hot)}
+  .hits{background:var(--hot-soft);border:1px solid #fecaca;border-radius:12px;
+    padding:14px 18px;margin-top:14px}
+  .hits h3{margin:0 0 8px;font-size:14px;color:var(--hot)}
+  .hitline{font:12px/1.7 ui-monospace,Consolas,monospace;word-break:break-all;
+    background:#fff;border-radius:7px;padding:5px 9px;margin-bottom:6px}
+  .kwchips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+  .kwchip{border-radius:20px;padding:4px 11px;font-size:12px;background:#fff;
+    border:1px solid #fecaca;color:var(--hot)}
+  .kwchip.on{background:var(--hot);border-color:var(--hot);color:#fff}
+  .kwchip span{opacity:.75;margin-left:4px}
+  .hitkw{cursor:pointer;color:var(--accent);border-bottom:1px dashed var(--accent);font-weight:600}
+  .kwfilter{font-size:12px;color:var(--hot);background:var(--hot-soft);
+    border:1px solid #fecaca;border-radius:20px;padding:5px 11px;cursor:pointer}
+  .bar{position:sticky;top:0;z-index:5;background:rgba(245,246,250,.94);
+    backdrop-filter:blur(8px);padding:12px 0 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;
+    border-bottom:1px solid var(--line);margin-top:18px}
+  .tab{border-radius:20px;padding:6px 14px;font-size:12px}
+  .tab.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .search{margin-left:auto;border:1px solid var(--line);border-radius:20px;padding:7px 14px;
+    width:220px;font-size:13px;outline:none}
+  .search:focus{border-color:var(--accent)}
+  .res{background:var(--card);border:1px solid var(--line);border-radius:11px;
+    padding:12px 14px;margin-top:10px}
+  .res.susp{border-left:4px solid var(--hot)}
+  .rtop{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+  .path{font-size:11px;color:var(--muted);word-break:break-all}
+  .path em{color:var(--accent);font-style:normal}
+  .score{font-size:11px;color:var(--muted);background:var(--chip);border-radius:20px;padding:3px 9px;white-space:nowrap}
+  .score.high{background:var(--hot-soft);color:var(--hot)}
+  .val{font:13px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;word-break:break-all;
+    white-space:pre-wrap;margin:8px 0;background:#fafafd;border-radius:7px;padding:9px 11px;
+    max-height:150px;overflow:auto}
+  mark{background:#fde047;color:#111;padding:0 2px;border-radius:3px}
+  .ract{display:flex;gap:8px}
+  .ract button{font-size:11px;padding:4px 10px}
+  .more{display:block;margin:18px auto 0;padding:10px 28px}
+  details{margin-top:26px;color:var(--muted);font-size:13px}
+  summary{cursor:pointer;color:var(--accent);font-weight:600}
+  details ul{margin:10px 0 0;padding-left:20px}
+  code{background:var(--chip);padding:1px 5px;border-radius:4px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>CTF 编码 / 进制自动探索器</h1>
+    <p>自动把输入解析成十进制 / 十六进制 / Python to_bytes 字节，再广度搜索 Base64、Hex、ASCII、ROT13、XOR 等组合，按「关键词命中程度」排序。</p>
+  </header>
+
+  <div class="panel">
+    <textarea id="input" spellcheck="false" placeholder="粘贴密文，例如：&#10;1234567890abcdef&#10;0x6c6561667b...&#10;ZmxhZ3t0ZXN0fQ==&#10;104101108108111"></textarea>
+    <div class="opts">
+      <label class="f">输入进制
+        <select id="radix">
+          <option value="auto">自动识别（推荐）</option>
+          <option value="10">十进制</option>
+          <option value="16">十六进制</option>
+          <option value="2">二进制</option>
+          <option value="8">八进制</option>
+        </select>
+      </label>
+      <label class="f">转换轮数
+        <input type="range" id="depth" min="1" max="4" value="2">
+        <b id="depthVal" style="color:var(--accent);min-width:18px">2</b>
+      </label>
+      <label class="f">每层保留
+        <input type="number" id="cap" value="900" min="100" max="4000" step="100" style="width:86px">
+      </label>
+      <label class="f" style="flex:1 1 260px">命中关键词
+        <input type="text" id="kw" value="flag{,ctf{,password" style="flex:1;min-width:180px" placeholder="flag{,ctf{,password,dascat">
+      </label>
+      <span style="color:var(--muted);font-size:12px">逗号分隔，任一命中即高亮</span>
+      <label class="chk"><input type="checkbox" id="xorb"><span>单字节 XOR 爆破（较慢）</span></label>
+      <label class="chk"><input type="checkbox" id="latin"><span>显示 Latin-1 字节解读</span></label>
+    </div>
+    <div class="btns">
+      <button class="primary" id="run">开始自动转换</button>
+      <button id="clear">清空</button>
+      <button id="copyAll">复制当前结果</button>
+      <span style="color:var(--muted);font-size:12px;align-self:center">Ctrl + Enter 快速运行</span>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div id="hits" style="display:none" class="hits"></div>
+  </div>
+
+  <div class="bar">
+    <button class="tab on" data-f="all">全部</button>
+    <button class="tab" data-f="susp">高可疑</button>
+    <button class="tab" data-f="kw">命中关键词</button>
+    <button class="tab" data-f="text">可读文本</button>
+    <span class="kwfilter" id="kwfilter" style="display:none"></span>
+    <input class="search" id="search" placeholder="在结果中搜索…">
+  </div>
+
+  <div id="list"></div>
+  <button class="more" id="more" style="display:none">显示更多</button>
+
+  <details>
+    <summary>使用说明 / 常见解题思路</summary>
+    <ul>
+      <li>输入可以是纯数字、<code>0x</code> 开头的十六进制、Base64、带空格的字节串等；「自动识别」会同时尝试十进制与十六进制解读。</li>
+      <li>数字会被按 <code>m.to_bytes((m.bit_length()+7)//8, "big")</code> 转成字节，同时生成小端、反转字节、Hex、Base64、ASCII 等变体。</li>
+      <li>转换轮数 = 连续做几次变换，例如 <code>Base64解码 → Hex解码 → ROT13</code> 设为 3 或 4。</li>
+      <li>勾选「单字节 XOR 爆破」可枚举 1~127 密钥，自动保留最像明文的前几个结果。</li>
+      <li>「命中关键词」可填多个，如 <code>flag,ctf,dascat</code>，用逗号、空格或分号分隔；命中任意一个即参与排序、高亮和「命中关键词」筛选，后面跟 <code>{</code> 或 <code>:</code> 时权重更高。</li>
+      <li>结果排序：关键词命中权重最高，其次是花括号结构、可读字符比例、英文单词；关键词留空则只按可读性排序。</li>
+      <li>命中区顶部的关键词按钮可点击：只查看与该词有关的命中结果；再点一次、点「全部」或点顶部提示的 ✕ 即可取消。结果列表中的「命中: xxx」标签同样可点。</li>
+      <li>看到可疑结果可点「继续转换」，把它作为新输入再跑一轮。</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+const enc = new TextEncoder();
+const dec = new TextDecoder('utf-8', {fatal:false});
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+/* ---------- 基础工具 ---------- */
+function strToBytes(s){ return enc.encode(s); }
+function bytesToUtf8(bs){ return dec.decode(Uint8Array.from(bs)); }
+function bytesToLatin1(bs){ let s=''; for(const b of bs) s+=String.fromCharCode(b); return s; }
+function bytesToB64(bs){
+  let bin='';
+  for(let i=0;i<bs.length;i+=0x8000) bin+=String.fromCharCode.apply(null,bs.slice(i,i+0x8000));
+  return btoa(bin);
+}
+function bytesToHex(bs, spaced){
+  const h=Array.from(bs,b=>b.toString(16).padStart(2,'0')).join('');
+  return spaced ? (h.match(/../g)||[]).join(' ') : h;
+}
+function hexToBytes(s){
+  let c=String(s).replace(/0x/gi,'').replace(/[^0-9a-f]/gi,'');
+  if(c.length%2) c='0'+c;
+  const out=[]; for(let i=0;i<c.length;i+=2) out.push(parseInt(c.slice(i,i+2),16));
+  return out;
+}
+function b64ToBytes(s){
+  let c=String(s).replace(/\s/g,'').replace(/-/g,'+').replace(/_/g,'/');
+  if(!/^[A-Za-z0-9+/]*={0,2}$/.test(c)) return null;
+  while(c.length%4) c+='=';
+  try{ const bin=atob(c); return Array.from(bin,x=>x.charCodeAt(0)); }catch(e){ return null; }
+}
+function esc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function escapeRe(s){ return String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }
+
+/* 当前生效的关键词（小写），由输入框解析后写入 */
+let KEYWORDS=['flag{','ctf{','password'];
+function getKeywords(){
+  const raw=document.getElementById('kw').value||'';
+  return raw.split(/[,，;；|\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean).slice(0,20);
+}
+function hitKeywords(s){
+  const low=String(s).toLowerCase();
+  return KEYWORDS.filter(k=>low.includes(k));
+}
+function hl(s){
+  const out=esc(s);
+  if(!KEYWORDS.length) return out;
+  const parts=KEYWORDS.slice().sort((a,b)=>b.length-a.length)
+    .flatMap(k=>[escapeRe(k)+'\\s*[{:]',escapeRe(k)]);
+  try{ return out.replace(new RegExp('('+parts.join('|')+')','gi'),'<mark>$1</mark>'); }
+  catch(e){ return out; }
+}
+
+function scoreText(s){
+  if(!s) return -500;
+  const low=s.toLowerCase();
+  let sc=0;
+  // 关键词命中：每次命中加分，后面紧跟 { 或 : 额外加权，总加分封顶 300
+  let bonus=0;
+  for(const k of KEYWORDS){
+    if(!k) continue;
+    let idx=low.indexOf(k), n=0;
+    while(idx!==-1&&n<3){
+      bonus += /^\s*[{:]/.test(low.slice(idx+k.length,idx+k.length+2)) ? 140 : 85;
+      idx=low.indexOf(k,idx+k.length); n++;
+    }
+  }
+  sc += Math.min(300,bonus);
+  if(/\{[^}]{1,100}\}/.test(s)) sc+=25;
+  let pr=0; const arr=Array.from(s);
+  for(const ch of arr){ const c=ch.charCodeAt(0); if(ch==='\n'||ch==='\t'||(c>=32&&c<127)) pr++; }
+  sc += (arr.length?pr/arr.length:0)*45;
+  if(/[\uFFFD\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(s)) sc-=70;
+  for(const w of ['the','and','hello','this','that','with','you','key','pass','congrat','welcome'])
+    if(low.includes(w)) sc+=7;
+  sc -= Math.min(35, Math.max(0, s.length-150)/120);
+  return sc;
+}
+
+/* ---------- 种子生成：数字 / 字节 / 原串 ---------- */
+function numCandidates(t, mode){
+  const out=[];
+  const tryIt=(str, radix, label)=>{
+    try{
+      const p = radix===16?'0x':radix===2?'0b':radix===8?'0o':'';
+      const m=BigInt(p+str);
+      if(m.toString(2).length<=8192) out.push({m,label});
+    }catch(e){}
+  };
+  if(mode==='auto'){
+    if(/^0[xX][0-9a-fA-F]+$/.test(t)) tryIt(t.slice(2),16,'十六进制');
+    else if(/^[0-9a-fA-F]+$/.test(t)){
+      if(/^[0-9]+$/.test(t)){
+        tryIt(t,10,'十进制'); tryIt(t,16,'十六进制解读');
+        if(t.length>=8&&/^[01]+$/.test(t)) tryIt(t,2,'二进制');
+        if(t.length>=6&&/^[0-7]+$/.test(t)) tryIt(t,8,'八进制');
+      }else{
+        tryIt(t,16,'十六进制');
+        if(/^[0-7]+$/.test(t)) tryIt(t,8,'八进制');
+      }
+    }
+  }else{
+    const s=t.replace(/^0[xXbBoO]/,'');
+    tryIt(s, parseInt(mode,10), ({'10':'十进制','16':'十六进制','2':'二进制','8':'八进制'})[mode]);
+  }
+  return out.slice(0,5);
+}
+function bigIntBytes(m, little){
+  if(m===0n) return [];
+  let h=m.toString(16); if(h.length%2) h='0'+h;
+  const bs=[]; for(let i=0;i<h.length;i+=2) bs.push(parseInt(h.slice(i,i+2),16));
+  return little?bs.reverse():bs;
+}
+function buildSeeds(raw, mode, showLatin){
+  const S=[];
+  const add=(v,path)=>{ if(typeof v==='string'&&v.length&&v.length<=30000) S.push({v,path:[path]}); };
+  add(raw,'原始输入');
+  const t=raw.trim();
+  if(t!==raw) add(t,'去首尾空白');
+  const variants=[
+    [t.toLowerCase(),'转小写'],[t.toUpperCase(),'转大写'],
+    [t.replace(/\s+/g,''),'去空格'],[t.replace(/[\s,:;'"\-]/g,''),'去分隔符'],
+    [t.replace(/^0[xX]/,''),'去 0x 前缀'],
+    [Array.from(t).reverse().join(''),'字符串反转']
+  ];
+  for(const [v,p] of variants) if(v&&v!==t) add(v,p);
+
+  for(const {m,label} of numCandidates(t,mode)){
+    const be=bigIntBytes(m,false), le=bigIntBytes(m,true), rev=be.slice().reverse();
+    add(m.toString(10),label+' → 十进制');
+    add(m.toString(16),label+' → Hex');
+    add('0x'+m.toString(16),label+' → 带 0x Hex');
+    add(m.toString(2),label+' → 二进制');
+    add(m.toString(8),label+' → 八进制');
+    add(bytesToHex(be),label+' → to_bytes(big) Hex');
+    add(bytesToHex(be,true),label+' → to_bytes(big) 空格分隔');
+    add(bytesToB64(Uint8Array.from(be)),label+' → to_bytes(big) Base64');
+    add(bytesToUtf8(be),label+' → to_bytes(big) ASCII');
+    add(bytesToHex(le),label+' → to_bytes(little) Hex');
+    add(bytesToUtf8(le),label+' → to_bytes(little) ASCII');
+    add(bytesToHex(rev),label+' → 字节序反转 Hex');
+    add(bytesToUtf8(rev),label+' → 字节序反转 ASCII');
+    if(showLatin){
+      add(bytesToLatin1(be),label+' → to_bytes Latin-1');
+      add(bytesToLatin1(le),label+' → little Latin-1');
+    }
+  }
+  // 原串直接当 Hex / Base64 解
+  const hb=hexToBytes(t);
+  if(hb.length&&/^[0-9a-fA-F\s,]+$/.test(t)){
+    add(bytesToUtf8(hb),'原串 Hex 解码 → ASCII');
+    add(bytesToB64(Uint8Array.from(hb)),'原串 Hex 解码 → Base64');
+    if(showLatin) add(bytesToLatin1(hb),'原串 Hex 解码 → Latin-1');
+  }
+  const bb=b64ToBytes(t);
+  if(bb){
+    add(bytesToUtf8(bb),'原串 Base64 解码 → ASCII');
+    add(bytesToHex(bb),'原串 Base64 解码 → Hex');
+    if(showLatin) add(bytesToLatin1(bb),'原串 Base64 解码 → Latin-1');
+  }
+  // 十进制 ASCII 码分组
+  if(/^[0-9\s,]+$/.test(t)){
+    const digits=t.replace(/[^\d]/g,'');
+    const nums=(t.match(/\d+/g)||[]).map(Number);
+    const emit=(arr,label)=>{
+      if(arr.length&&arr.every(n=>n>=0&&n<=255)){
+        add(arr.map(n=>String.fromCharCode(n)).join(''),label);
+      }
+    };
+    if(nums.length>1) emit(nums,'十进制字符码分组');
+    if(digits.length>=4&&digits.length%2===0){
+      const a=[]; for(let i=0;i<digits.length;i+=2) a.push(+digits.slice(i,i+2)); emit(a,'十进制每 2 位分组');
+    }
+    if(digits.length>=6&&digits.length%3===0){
+      const a=[]; for(let i=0;i<digits.length;i+=3) a.push(+digits.slice(i,i+3)); emit(a,'十进制每 3 位分组');
+    }
+  }
+  // 去重
+  const seen=new Set(), out=[];
+  for(const s of S){ if(!seen.has(s.v)){ seen.add(s.v); out.push(s); } }
+  return out.slice(0,70);
+}
+
+/* ---------- 变换器 ---------- */
+function rot13(s){ return s.replace(/[a-zA-Z]/g,c=>{ const b=c.charCodeAt(0); return String.fromCharCode(b<97?(b-65+13)%26+65:(b-97+13)%26+97); }); }
+function b32enc(bytes){
+  let bits=0,val=0,out='';
+  for(const b of bytes){ val=(val<<8)|b; bits+=8; while(bits>=5){ out+=B32[(val>>>(bits-5))&31]; bits-=5; } }
+  if(bits>0) out+=B32[(val<<(5-bits))&31];
+  while(out.length%8) out+='=';
+  return out;
+}
+function b32dec(s){
+  const c=s.toUpperCase().replace(/=+$/,'').replace(/\s/g,'');
+  let bits=0,val=0,out=[];
+  for(const ch of c){ const i=B32.indexOf(ch); if(i<0) return null; val=(val<<5)|i; bits+=5; if(bits>=8){ out.push((val>>>(bits-8))&255); bits-=8; } }
+  return out;
+}
+function numGroups(s, base){
+  const parts=(s.match(/\d+/g)||[]).map(x=>parseInt(x,base));
+  if(parts.length>1) return parts;
+  const d=s.replace(/\D/g,'');
+  const step=base===8?3:8;
+  if(d.length>=step&&d.length%step===0){ const a=[]; for(let i=0;i<d.length;i+=step) a.push(parseInt(d.slice(i,i+step),base)); return a; }
+  return [];
+}
+function htmlDecode(s){
+  const el=document.createElement('textarea'); el.innerHTML=s; return el.value;
+}
+function xorTop(s){
+  if(!s.length||s.length>180) return [];
+  const bs=strToBytes(s), out=[];
+  for(let k=1;k<128;k++){
+    const t=bytesToUtf8(bs.map(b=>b^k));
+    if(scoreText(t)>55) out.push({v:t, note:'XOR '+k, sc:scoreText(t)});
+  }
+  return out.sort((a,b)=>b.sc-a.sc).slice(0,6).map(o=>({v:o.v,note:o.note}));
+}
+
+const T=[];
+const reg=(name,fn,cond)=>T.push({name,fn,cond});
+reg('Base64 编码', s=>[bytesToB64(strToBytes(s))]);
+reg('Base64 解码', s=>{ const b=b64ToBytes(s); return b?[bytesToUtf8(b)]:[]; });
+reg('Base64URL 编码', s=>[bytesToB64(strToBytes(s)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')]);
+reg('Base32 编码', s=>[b32enc(strToBytes(s))]);
+reg('Base32 解码', s=>{ const b=b32dec(s); return b?[bytesToUtf8(b)]:[]; });
+reg('Hex 编码 (UTF-8)', s=>[bytesToHex(strToBytes(s))]);
+reg('Hex 解码 → ASCII', s=>{ const b=hexToBytes(s); return b.length?[bytesToUtf8(b)]:[]; });
+reg('Hex 字节反转', s=>{ const b=hexToBytes(s); return b.length?[bytesToHex(b.reverse())]:[]; });
+reg('二进制编码', s=>[Array.from(strToBytes(s)).map(b=>b.toString(2).padStart(8,'0')).join(' ')]);
+reg('二进制解码', s=>{ const g=numGroups(s,2); return g.length?[g.map(n=>String.fromCharCode(n&255)).join('')]:[]; });
+reg('八进制编码', s=>[Array.from(strToBytes(s)).map(b=>b.toString(8).padStart(3,'0')).join(' ')]);
+reg('八进制解码', s=>{ const g=numGroups(s,8); return g.length?[g.map(n=>String.fromCharCode(n&255)).join('')]:[]; });
+reg('十进制字节编码', s=>[Array.from(strToBytes(s)).map(b=>b.toString()).join(' ')]);
+reg('十进制字节解码', s=>{ const g=numGroups(s,10); return g.length?[g.map(n=>String.fromCharCode(n&255)).join('')]:[]; });
+reg('ROT13', s=>[rot13(s)]);
+reg('Atbash', s=>[s.replace(/[a-z]/g,c=>String.fromCharCode(219-c.charCodeAt(0))).replace(/[A-Z]/g,c=>String.fromCharCode(155-c.charCodeAt(0)))]);
+reg('大小写互换', s=>[s.replace(/[a-zA-Z]/g,c=>c===c.toUpperCase()?c.toLowerCase():c.toUpperCase())]);
+reg('字符串反转', s=>[Array.from(s).reverse().join('')]);
+reg('URL 解码', s=>{ try{return [decodeURIComponent(s.replace(/\+/g,' '))];}catch(e){return [];} });
+reg('URL 编码', s=>[encodeURIComponent(s)]);
+reg('\\u / \\x 转义解码', s=>{
+  const v=s.replace(/\\u([0-9a-fA-F]{4})/g,(_,h)=>String.fromCharCode(parseInt(h,16)))
+           .replace(/\\x([0-9a-fA-F]{2})/g,(_,h)=>String.fromCharCode(parseInt(h,16)));
+  return v===s?[]:[v];
+});
+reg('HTML 实体解码', s=>{ const v=htmlDecode(s); return v===s?[]:[v]; });
+reg('去噪 (空格/0x/逗号)', s=>{ const v=s.replace(/0[xX]/g,'').replace(/[\s,;:'"\-]/g,''); return v===s?[]:[v]; });
+reg('单字节 XOR 爆破', xorTop, ()=>document.getElementById('xorb').checked);
+
+/* ---------- 主流程 ---------- */
+let allResults=[], allHits=[], shown=0, filter='all', activeKw=null;
+
+/* 当前可见的关键词命中（activeKw 有值时只看该词） */
+function kwMatch(r){
+  const hs=hitKeywords(r.v);
+  return hs.length>0 && (!activeKw || hs.includes(activeKw));
+}
+function updateTabs(){
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.dataset.f===filter));
+}
+function updateBar(){
+  const el=document.getElementById('kwfilter');
+  if(activeKw){
+    el.style.display='inline-block';
+    el.innerHTML='只看关键词：<b>'+esc(activeKw)+'</b> ✕';
+    el.onclick=()=>setActiveKw('');
+  }else{
+    el.style.display='none'; el.innerHTML=''; el.onclick=null;
+  }
+}
+function setActiveKw(k){
+  activeKw = k ? (activeKw===k ? null : k) : null;
+  if(activeKw) filter='kw';
+  updateTabs(); renderHits(); updateBar(); render(true);
+}
+function renderHits(){
+  const hb=document.getElementById('hits');
+  if(!allHits.length){ hb.style.display='none'; hb.innerHTML=''; return; }
+  const list=allHits.filter(kwMatch);
+  let chips='<div class="kwchips"><button class="kwchip '+(!activeKw?'on':'')+'" data-kw="">全部 <span>'+allHits.length+'</span></button>';
+  for(const k of KEYWORDS){
+    const n=allHits.filter(r=>hitKeywords(r.v).includes(k)).length;
+    if(n) chips+='<button class="kwchip '+(activeKw===k?'on':'')+'" data-kw="'+esc(k)+'">'+esc(k)+' <span>'+n+'</span></button>';
+  }
+  chips+='</div>';
+  hb.style.display='block';
+  hb.innerHTML='<h3>命中关键词（点击只查看该词）</h3>'+chips+
+    (list.length ? list.slice(0,12).map(r=>{
+      const tags=hitKeywords(r.v).map(k=>'<b class="hitkw" data-kw="'+esc(k)+'">'+esc(k)+'</b>').join(', ');
+      return '<div class="hitline">'+hl(r.v)+'　<span style="color:#6b7280">[命中: '+tags+' · '+esc(r.path.slice(-2).join(' → '))+']</span></div>';
+    }).join('') : '<div style="color:var(--muted);font-size:12px">该关键词暂无命中结果。</div>');
+}
+function currentList(){
+  const q=document.getElementById('search').value.trim().toLowerCase();
+  return allResults.filter(r=>pass(r)&&(!q||r.v.toLowerCase().includes(q)));
+}
+function run(){
+  const t0=performance.now();
+  const raw=document.getElementById('input').value;
+  if(!raw.trim()){ alert('先输入点东西吧'); return; }
+  const depth=+document.getElementById('depth').value;
+  const cap=Math.max(100,Math.min(4000,+document.getElementById('cap').value||900));
+  KEYWORDS=getKeywords();
+  activeKw=null; updateBar();
+  const seeds=buildSeeds(raw,document.getElementById('radix').value,document.getElementById('latin').checked);
+  const seen=new Set(); let frontier=[];
+  for(const s of seeds){
+    if(seen.has(s.v)) continue;
+    seen.add(s.v);
+    frontier.push({v:s.v,path:s.path,sc:scoreText(s.v),d:0});
+  }
+  const pool=frontier.slice();
+  for(let level=1;level<=depth;level++){
+    const next=[];
+    for(const node of frontier){
+      for(const tf of T){
+        if(tf.cond && !tf.cond()) continue;
+        let rs; try{ rs=tf.fn(node.v); }catch(e){ continue; }
+        for(const r of rs){
+          const o=typeof r==='string'?{v:r}:r;
+          if(!o.v||o.v.length>30000||seen.has(o.v)) continue;
+          seen.add(o.v);
+          const path=node.path.concat(o.note?`${tf.name}(${o.note})`:tf.name);
+          next.push({v:o.v,path,sc:scoreText(o.v),d:level});
+        }
+      }
+    }
+    next.sort((a,b)=>b.sc-a.sc);
+    pool.push(...next.slice(0,4000));
+    frontier=next.slice(0,cap);
+    if(!frontier.length) break;
+  }
+  allResults=pool.sort((a,b)=>b.sc-a.sc||a.d-b.d||a.v.length-b.v.length);
+  const ms=Math.round(performance.now()-t0);
+  allHits=allResults.filter(r=>hitKeywords(r.v).length);
+  document.getElementById('stats').innerHTML=
+    `<span class="stat">候选结果 <b>${allResults.length}</b></span>`+
+    `<span class="stat">搜索轮数 <b>${depth}</b></span>`+
+    `<span class="stat">种子数 <b>${seeds.length}</b></span>`+
+    `<span class="stat">耗时 <b>${ms} ms</b></span>`+
+    `<span class="stat hit">关键词命中 <b>${allHits.length}</b></span>`+
+    `<span class="stat">关键词 <b>${esc(KEYWORDS.join(', '))||'（未设置）'}</b></span>`;
+  renderHits(); updateTabs();
+  shown=0; document.getElementById('list').innerHTML=''; render(true);
+}
+function pass(r){
+  if(filter==='susp') return r.sc>=80;
+  if(filter==='kw') return kwMatch(r);
+  if(filter==='text'){
+    const a=Array.from(r.v); if(!a.length) return false;
+    let p=0; for(const c of a){const n=c.charCodeAt(0); if(c==='\n'||c==='\t'||(n>=32&&n<127))p++;}
+    return p/a.length>=.98;
+  }
+  return true;
+}
+function render(reset){
+  if(reset) shown=0;
+  const list=currentList();
+  const box=document.getElementById('list');
+  const n=Math.min(shown+120,list.length);
+  let html='';
+  for(let i=shown;i<n;i++){
+    const r=list[i];
+    const path=r.path.map((p,j)=>j===r.path.length-1?`<em>${esc(p)}</em>`:esc(p)).join(' → ');
+    html+=`<div class="res ${r.sc>=80?'susp':''}">`+
+      `<div class="rtop"><span class="path">${path}</span>`+
+      `<span class="score ${r.sc>=80?'high':''}">评分 ${Math.round(r.sc)} · 第 ${r.d} 轮</span></div>`+
+      `<div class="val">${hl(r.v)}</div>`+
+      `<div class="ract"><button data-copy="${i}">复制</button><button data-use="${i}">继续转换</button></div></div>`;
+  }
+  if(reset) box.innerHTML='';
+  box.insertAdjacentHTML('beforeend',html||'<div class="panel" style="color:var(--muted)">没有符合条件的结果。</div>');
+  shown=n;
+  document.getElementById('more').style.display=shown<list.length?'block':'none';
+}
+function copyText(s){
+  if(navigator.clipboard) navigator.clipboard.writeText(s).catch(()=>fallbackCopy(s));
+  else fallbackCopy(s);
+}
+function fallbackCopy(s){ const ta=document.createElement('textarea'); ta.value=s; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+
+document.getElementById('run').onclick=run;
+document.getElementById('clear').onclick=()=>{
+  document.getElementById('input').value=''; document.getElementById('list').innerHTML='';
+  document.getElementById('stats').innerHTML=''; document.getElementById('hits').style.display='none';
+  document.getElementById('hits').innerHTML='';
+  document.getElementById('more').style.display='none';
+  allResults=[]; allHits=[]; activeKw=null; shown=0; updateBar(); updateTabs();
+};
+document.getElementById('copyAll').onclick=()=>{
+  const list=currentList();
+  if(!list.length) return;
+  copyText(list.map(r=>r.v).join('\n')); alert('已复制当前结果（'+list.length+' 条）');
+};
+document.getElementById('more').onclick=()=>render(false);
+document.getElementById('depth').oninput=e=>document.getElementById('depthVal').textContent=e.target.value;
+document.getElementById('search').oninput=()=>render(true);
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
+  if(b.dataset.f!=='kw'&&activeKw){ activeKw=null; updateBar(); renderHits(); }
+  filter=b.dataset.f; updateTabs(); render(true);
+});
+document.getElementById('hits').addEventListener('click',e=>{
+  const t=e.target.closest('[data-kw]');
+  if(t) setActiveKw(t.dataset.kw);
+});
+document.getElementById('list').addEventListener('click',e=>{
+  const c=e.target.dataset.copy, u=e.target.dataset.use;
+  if(c!==undefined){
+    const list=currentList();
+    copyText(list[+c].v); e.target.textContent='已复制'; setTimeout(()=>e.target.textContent='复制',1200);
+  }
+  if(u!==undefined){
+    const list=currentList();
+    document.getElementById('input').value=list[+u].v;
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+});
+document.getElementById('input').addEventListener('keydown',e=>{
+  if(e.ctrlKey&&e.key==='Enter'){ e.preventDefault(); run(); }
+});
+document.getElementById('kw').addEventListener('keydown',e=>{
+  if(e.key==='Enter'){ e.preventDefault(); run(); }
+});
+</script>
+</body>
+</html>
